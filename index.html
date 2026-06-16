@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto & INR Premium Panel Engine</title>
+    <!-- Tailwind CSS for Modern App Styling -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #020617 0%, #0f172a 50%, #1e1b4b 100%);
+            font-family: 'Segoe UI', Roboto, sans-serif;
+        }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.45);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glow-green { text-shadow: 0 0 12px rgba(34, 197, 94, 0.6); }
+        .glow-blue { text-shadow: 0 0 12px rgba(59, 130, 246, 0.6); }
+        .hide-screen { display: none !important; }
+    </style>
+</head>
+<body class="text-gray-100 min-h-screen flex flex-col">
+
+    <!-- SOUND ENGINE (Error Free Web Audio API) -->
+    <script>
+        function playAppSound(type) {
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContextClass) return;
+                
+                const ctx = new AudioContextClass();
+                if (ctx.state === 'suspended') {
+                    ctx.resume();
+                }
+
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (type === 'click') {
+                    osc.frequency.setValueAtTime(450, ctx.currentTime);
+                    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.08);
+                    osc.start(); osc.stop(ctx.currentTime + 0.08);
+                } else if (type === 'alert') {
+                    osc.frequency.setValueAtTime(650, ctx.currentTime);
+                    osc.frequency.setValueAtTime(950, ctx.currentTime + 0.05);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.2);
+                    osc.start(); osc.stop(ctx.currentTime + 0.2);
+                }
+            } catch (e) { 
+                console.log("Audio play bypassed safely"); 
+            }
+        }
+    </script>
+
+    <!-- HEADER NAVIGATION -->
+    <header class="glass-panel sticky top-0 z-50 px-4 py-4 shadow-xl border-b border-white/10">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="bg-gradient-to-r from-cyan-500 to-indigo-500 p-2 rounded-xl shadow-md">
+                    <i class="fa-solid fa-bolt text-sm text-slate-950"></i>
+                </div>
+                <div>
+                    <div class="text-xs font-black tracking-wider text-cyan-400">JEET_CORE_LIVE</div>
+                    <div class="text-[9px] text-gray-400 font-mono" id="user-display-id">UID: Generating...</div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span class="text-[9px] text-emerald-400 font-bold uppercase font-mono tracking-wider">Active Stream</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN APP CONTENT BODY -->
+    <main class="flex-1 max-w-md w-full mx-auto px-4 py-6 space-y-6 pb-24">
+        
+        <!-- ========================================== -->
+        <!-- TAB 1: DASHBOARD VIEW                      -->
+        <!-- ========================================== -->
+        <div id="tab-dashboard" class="space-y-6">
+            
+            <!-- WALLET POOL DISPLAY -->
+            <section class="glass-panel rounded-3xl p-6 shadow-2xl relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950/20 to-slate-950">
+                <div class="absolute -right-12 -top-12 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl"></div>
+                <h2 class="text-[10px] font-bold text-indigo-300 uppercase tracking-widest mb-4 flex items-center gap-1.5">
+                    <i class="fa-solid fa-vault"></i> Main System Pool
+                </h2>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <!-- INR Balance Box -->
+                    <div class="bg-slate-950/50 p-4 rounded-2xl border border-emerald-500/10">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-[11px] text-gray-400">Total INR</span>
+                            <i class="fa-solid fa-indian-rupee-sign text-emerald-400 text-xs"></i>
+                        </div>
+                        <div class="text-2xl font-black font-mono text-emerald-400 glow-green" id="inr-balance">₹0.00</div>
+                    </div>
+                    <!-- USDT Balance Box -->
+                    <div class="bg-slate-950/50 p-4 rounded-2xl border border-cyan-500/10">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-[11px] text-gray-400">USDT (TRC20)</span>
+                            <i class="fa-solid fa-coins text-cyan-400 text-xs"></i>
+                        </div>
+                        <div class="text-2xl font-black font-mono text-cyan-400 glow-blue" id="usdt-balance">$0.00</div>
+                    </div>
+                </div>
+
+                <!-- 1-2% Fee Accumulator -->
+                <div class="mt-4 pt-3 border-t border-white/5 flex justify-between items-center text-[11px]">
+                    <span class="text-gray-400"><i class="fa-solid fa-scissors text-indigo-400 mr-1"></i> Auto Commission Cut (1-2%)</span>
+                    <span class="font-bold font-mono text-purple-400" id="fee-pool">Saved: ₹0.00</span>
+                </div>
+            </section>
+
+            <!-- MANUAL LOAD TEST BUTTONS -->
+            <section class="glass-panel rounded-3xl p-5 space-y-3.5 border border-white/5">
+                <h3 class="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-2">
+                    <i class="fa-solid fa-circle-nodes text-yellow-400 animate-spin" style="animation-duration: 6s;"></i> Manual Simulation Trigger
+                </h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="triggerDeposit('INR')" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 py-3 rounded-xl font-bold text-xs uppercase tracking-wider shadow-lg shadow-emerald-950/40 transition active:scale-95 cursor-pointer">
+                        + Load INR
+                    </button>
+                    <button onclick="triggerDeposit('USDT')" class="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 py-3 rounded-xl font-bold text-xs uppercase tracking-wider shadow-lg shadow-cyan-950/40 transition active:scale-95 cursor-pointer">
+                        + Load USDT
+                    </button>
+                </div>
+            </section>
+
+            <!-- LIVE COLORFUL LIVE MESSAGE INFLOW -->
+            <section class="glass-panel rounded-3xl p-5 space-y-3">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-wave-square text-amber-400 animate-pulse"></i> Auto Feed Flow (5-10s)
+                    </h3>
+                    <span class="text-[10px] bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-md font-mono" id="log-count">0 messages</span>
+                </div>
+                
+                <!-- Notification Container Box -->
+                <div id="notification-box" class="space-y-2.5 max-h-72 overflow-y-auto pr-1 text-xs">
+                    <div class="text-center text-gray-500 py-8 italic">অপেক্ষা করুন... ৫-১০ সেকেন্ড পর পর অটোমেটিক কালারফুল মেসেজ ঢুকবে।</div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: SEPARATE WITHDRAWAL VIEW            -->
+        <!-- ========================================== -->
+        <div id="tab-withdraw" class="space-y-6 hide-screen">
+            <section class="glass-panel rounded-3xl p-6 space-y-6 bg-gradient-to-b from-slate-900 to-slate-950">
+                <div class="space-y-1">
+                    <h2 class="text-lg font-black text-amber-400 tracking-wide flex items-center gap-2">
+                        <i class="fa-solid fa-money-bill-trend-up"></i> Withdrawal Gateways
+                    </h2>
+                    <p class="text-xs text-gray-400">যেকোনো বাটন চাপলে সরাসরি টেলিগ্রাম লিংকে ডেটা ট্রান্সফার হবে।</p>
+                </div>
+
+                <!-- UPI Gateway Block -->
+                <div class="bg-white/5 p-4 rounded-2xl border border-white/5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold tracking-wider uppercase text-emerald-400 flex items-center gap-2">
+                            <i class="fa-solid fa-building-columns"></i> UPI Fiat Gateway
+                        </span>
+                        <span class="text-[9px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-mono">Instant</span>
+                    </div>
+                    <input type="text" id="withdraw-upi-id" placeholder="Enter UPI ID (e.g. user@paytm)" class="w-full bg-slate-950/80 border border-white/10 rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-emerald-500 transition">
+                    <input type="number" id="withdraw-upi-amt" placeholder="Amount (INR)" class="w-full bg-slate-950/80 border border-white/10 rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-emerald-500 transition">
+                    <button onclick="executeWithdrawal('UPI')" class="w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black py-3 rounded-xl text-xs uppercase tracking-widest cursor-pointer shadow-lg active:scale-95 transition">
+                        Withdraw via UPI
+                    </button>
+                </div>
+
+                <!-- Crypto Gateway Block -->
+                <div class="bg-white/5 p-4 rounded-2xl border border-white/5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold tracking-wider uppercase text-cyan-400 flex items-center gap-2">
+                            <i class="fa-solid fa-network-wired"></i> Tether USDT (TRC-20)
+                        </span>
+                        <span class="text-[9px] bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded-full font-mono">Secure Node</span>
+                    </div>
+                    <input type="text" id="withdraw-trc-addr" placeholder="Enter TRC20 Wallet Address" class="w-full bg-slate-950/80 border border-white/10 rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-cyan-500 transition">
+                    <input type="number" id="withdraw-trc-amt" placeholder="Amount (USDT)" class="w-full bg-slate-950/80 border border-white/10 rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-cyan-500 transition">
+                    <button onclick="executeWithdrawal('TRC20')" class="w-full bg-gradient-to-r from-cyan-500 to-blue-500 text-slate-950 font-black py-3 rounded-xl text-xs uppercase tracking-widest cursor-pointer shadow-lg active:scale-95 transition">
+                        Withdraw via TRC20
+                    </button>
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- PREMIUM BOTTOM NAVIGATION BAR -->
+    <nav class="glass-panel fixed bottom-0 left-0 right-0 py-3 border-t border-white/10 z-50">
+        <div class="max-w-md mx-auto flex justify-around items-center">
+            <button onclick="switchTab('dashboard')" id="nav-dashboard" class="flex flex-col items-center gap-1 text-cyan-400 transition cursor-pointer">
+                <i class="fa-solid fa-gauge-high text-lg"></i>
+                <span class="text-[10px] font-bold uppercase tracking-wider">Dashboard</span>
+            </button>
+            <button onclick="switchTab('withdraw')" id="nav-withdraw" class="flex flex-col items-center gap-1 text-gray-500 hover:text-gray-300 transition cursor-pointer">
+                <i class="fa-solid fa-money-check-dollar text-lg"></i>
+                <span class="text-[10px] font-bold uppercase tracking-wider">উইথড্র (Withdraw)</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- JAVA SCRIPT SYSTEM LOGIC -->
+    <script>
+        // GLOBAL STORAGE STATES
+        let myUID = "";
+        let totalInr = 0;
+        let totalUsdt = 0;
+        let savedCommission = 0;
+
+        const networkNodes = ["Apex Global Node", "Micro Exchange Pool", "Whale Secure Multi-Sig", "Retail Sub-Node", "Alpha Settlement Cluster"];
+
+        const fmtINR = (val) => '₹' + val.toFixed(2);
+        const fmtUSDT = (val) => '$' + val.toFixed(2);
+
+        // INITIALIZE APP INSTANTLY
+        window.addEventListener('DOMContentLoaded', () => {
+            // Generate or fetch a static random UID for the session
+            let localUID = localStorage.getItem('jeet_panel_uid');
+            if(!localUID) {
+                localUID = 'UID-' + Math.floor(100000 + Math.random() * 900000);
+                localStorage.setItem('jeet_panel_uid', localUID);
+            }
+            myUID = localUID;
+            document.getElementById('user-display-id').innerText = `UID: ${myUID}`;
+
+            // Start Auto Messaging loop right away
+            startMessageStreamEngine();
+        });
+
+        // TAB NAVIGATION BAR CONTROL
+        function switchTab(targetTab) {
+            playAppSound('click');
+            const dTab = document.getElementById('tab-dashboard');
+            const wTab = document.getElementById('tab-withdraw');
+            const dBtn = document.getElementById('nav-dashboard');
+            const wBtn = document.getElementById('nav-withdraw');
+
+            if (targetTab === 'dashboard') {
+                dTab.classList.remove('hide-screen');
+                wTab.classList.add('hide-screen');
+                dBtn.className = "flex flex-col items-center gap-1 text-cyan-400 transition cursor-pointer";
+                wBtn.className = "flex flex-col items-center gap-1 text-gray-500 hover:text-gray-300 transition cursor-pointer";
+            } else {
+                dTab.classList.add('hide-screen');
+                wTab.classList.remove('hide-screen');
+                dBtn.className = "flex flex-col items-center gap-1 text-gray-500 hover:text-gray-300 transition cursor-pointer";
+                wBtn.className = "flex flex-col items-center gap-1 text-amber-400 transition cursor-pointer";
+            }
+        }
+
+        // DEPOSIT CORE ENGINE (CALCULATES 1-2% FEES AUTOMATICALLY)
+        function triggerDeposit(currency) {
+            let rawAmount = 0;
+            if (currency === 'INR') {
+                // Generates small or large amounts (₹300 to ₹80,000)
+                rawAmount = Math.floor(Math.random() * (80000 - 300 + 1)) + 300;
+            } else {
+                // Generates $5 to $3000 USDT
+                rawAmount = Math.floor(Math.random() * (3000 - 5 + 1)) + 5;
+            }
+
+            // Calculate random 1% to 2% commission fee
+            const randomFeePercent = (Math.random() * (2 - 1) + 1).toFixed(2);
+            const feeCost = rawAmount * (randomFeePercent / 100);
+            const netCredited = rawAmount - feeCost;
+            const chosenNode = networkNodes[Math.floor(Math.random() * networkNodes.length)];
+
+            const msgBox = document.getElementById('notification-box');
+            if (msgBox.innerHTML.includes('অপেক্ষা করুন')) { msgBox.innerHTML = ''; }
+
+            let templateHtml = '';
+            if (currency === 'INR') {
+                totalInr += netCredited;
+                savedCommission += feeCost;
+                document.getElementById('inr-balance').innerText = fmtINR(totalInr);
+                document.getElementById('fee-pool').innerText = `Saved: ${fmtINR(savedCommission)}`;
+
+                templateHtml = `
+                    <div class="bg-gradient-to-r from-emerald-950/60 to-slate-900 border-l-4 border-emerald-500 p-3 rounded-r-xl flex flex-col gap-1 shadow-md animate-fade-in">
+                        <div class="flex justify-between font-bold text-emerald-400">
+                            <span><i class="fa-solid fa-circle-arrow-down"></i> INR RECEIVED (${chosenNode})</span>
+                            <span class="glow-green">+${fmtINR(rawAmount)}</span>
+                        </div>
+                        <div class="text-[10px] text-gray-400 flex justify-between">
+                            <span>Sys Cut (${randomFeePercent}%): ${fmtINR(feeCost)}</span>
+                            <span class="text-emerald-300 font-semibold font-mono">Net: +${fmtINR(netCredited)}</span>
+                        </div>
+                    </div>
+                `;
+            } else {
+                totalUsdt += netCredited;
+                document.getElementById('usdt-balance').innerText = fmtUSDT(totalUsdt);
+
+                templateHtml = `
+                    <div class="bg-gradient-to-r from-cyan-950/60 to-slate-900 border-l-4 border-cyan-500 p-3 rounded-r-xl flex flex-col gap-1 shadow-md animate-fade-in">
+                        <div class="flex justify-between font-bold text-cyan-400">
+                            <span><i class="fa-solid fa-share-nodes"></i> USDT TRC20 RECEIVED (${chosenNode})</span>
+                            <span class="glow-blue">+${fmtUSDT(rawAmount)}</span>
+                        </div>
+                        <div class="text-[10px] text-gray-400 flex justify-between">
+                            <span>Sys Cut (${randomFeePercent}%): ${fmtUSDT(feeCost)}</span>
+                            <span class="text-cyan-300 font-semibold font-mono">Net: +${fmtUSDT(netCredited)}</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Insert new dynamic row at the very top
+            msgBox.insertAdjacentHTML('afterbegin', templateHtml);
+            document.getElementById('log-count').innerText = `${msgBox.children.length} messages`;
+            
+            // Trigger beautiful system incoming notify tone
+            playAppSound('alert');
+        }
+
+        // CONTINUOUS AUTOPILOT NOTIFICATION LOOPER (5 to 10 Seconds)
+        function startMessageStreamEngine() {
+            function loopInterval() {
+                // Automatically selects random timing factor between 5s and 10s
+                let calculatedTime = Math.floor(Math.random() * (10000 - 5000 + 1)) + 5000;
+                setTimeout(() => {
+                    const cryptoOrFiat = Math.random() > 0.5 ? 'INR' : 'USDT';
+                    triggerDeposit(cryptoOrFiat);
+                    loopInterval(); // loops infinitely
+                }, calculatedTime);
+            }
+            loopInterval();
+        }
+
+        // TELEGRAM WITHDRAWAL SCRIPT EXIT GATEWAY
+        function executeWithdrawal(withdrawalType) {
+            playAppSound('click');
+            let moneyVal = 0;
+            let targetDestinationStr = "";
+
+            if (withdrawalType === 'UPI') {
